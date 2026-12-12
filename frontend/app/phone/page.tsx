@@ -6,34 +6,68 @@ import { PillButton } from "@/components/PillButton";
 
 export default function PhonePage() {
   const router = useRouter();
+  const [useName, setUseName] = useState(false);
+  const [code, setCode] = useState("+91");
   const [value, setValue] = useState("");
+
+  const valid = useName ? value.trim().length >= 3 : value.length >= 10;
 
   function onNext(e: React.FormEvent) {
     e.preventDefault();
-    const input = value.trim();
-    // Digits only means a phone number, so add the country code
-    const username = /^\d+$/.test(input) ? `+91${input}` : input;
+    const username = useName ? value.trim() : `${code}${value}`;
     sessionStorage.setItem("signal_username", username);
     router.push("/otp");
   }
 
+  function switchMode() {
+    setUseName(!useName);
+    setValue("");
+  }
+
   return (
-    <main className="mx-auto flex min-h-screen max-w-md flex-col px-6 pb-10 pt-16">
-      <h1 className="text-4xl font-normal">Phone number</h1>
+    <main className="mx-auto flex min-h-screen max-w-md flex-col px-6 pb-10 pt-20">
+      <h1 className="text-4xl font-normal">{useName ? "Username" : "Phone number"}</h1>
       <p className="mt-6 text-lg text-sg-muted">
-        Enter your phone number or username to get started.
+        {useName
+          ? "Enter a username to sign in or register."
+          : "You will receive a verification code. Carrier rates may apply."}
       </p>
 
       <form onSubmit={onNext} className="flex flex-1 flex-col">
-        <input
-          autoFocus
-          value={value}
-          onChange={(e) => setValue(e.target.value)}
-          placeholder="Phone number or username"
-          className="mt-10 rounded-t-lg border-b-2 border-sg-muted bg-sg-input px-4 py-4 text-lg outline-none focus:border-sg-link"
-        />
-        <div className="mt-auto flex justify-end pt-10">
-          <PillButton type="submit" disabled={value.trim().length < 3}>
+        <div className="mt-10 flex gap-4">
+          {!useName && (
+            <select
+              aria-label="Country code"
+              value={code}
+              onChange={(e) => setCode(e.target.value)}
+              className="rounded-t-lg border-b-2 border-sg-muted bg-sg-input px-3 outline-none"
+            >
+              <option>+91</option>
+              <option>+1</option>
+              <option>+44</option>
+            </select>
+          )}
+          <label className="min-w-0 flex-1 rounded-t-lg border-b-2 border-sg-muted bg-sg-input px-4 py-2 focus-within:border-sg-link">
+            <span className="block text-sm text-sg-link">
+              {useName ? "Username" : "Phone number"}
+            </span>
+            <input
+              autoFocus
+              inputMode={useName ? "text" : "numeric"}
+              value={value}
+              onChange={(e) =>
+                setValue(useName ? e.target.value : e.target.value.replace(/\D/g, ""))
+              }
+              className="w-full bg-transparent py-1 text-lg outline-none"
+            />
+          </label>
+        </div>
+
+        <div className="mt-auto flex items-center justify-between pt-10">
+          <button type="button" onClick={switchMode} className="font-medium text-sg-link">
+            {useName ? "Use phone number" : "Register without number"}
+          </button>
+          <PillButton type="submit" disabled={!valid}>
             Next
           </PillButton>
         </div>
