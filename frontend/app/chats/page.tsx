@@ -155,8 +155,13 @@ export default function ChatsPage() {
             conversation={selected}
             messages={messages}
             userId={user.id}
-            onSend={(body) =>
-              send({ type: "message", conversation_id: selected.id, body })
+                        onSend={(body, replyToId) =>
+              send({
+                type: "message",
+                conversation_id: selected.id,
+                body,
+                reply_to_id: replyToId,
+              })
             }
             onBack={() => setSelectedId(null)}
             onChanged={() => setVersion((v) => v + 1)}

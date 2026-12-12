@@ -1,6 +1,14 @@
 "use client";
 
-import { ArrowLeft, Check, CheckCheck, Clock, Send } from "lucide-react";
+import {
+  ArrowLeft,
+  Check,
+  CheckCheck,
+  Clock,
+  CornerUpLeft,
+  Send,
+  X,
+} from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Avatar } from "@/components/Avatar";
 import { GroupInfo } from "@/components/GroupInfo";
@@ -19,19 +27,26 @@ export function ChatPane({
   conversation: Conversation;
   messages: Message[];
   userId: number;
-  onSend: (body: string) => boolean;
+  onSend: (body: string, replyToId?: number) => boolean;
   onBack: () => void;
   typingName?: string;
   onTyping: (isTyping: boolean) => void;
   onChanged: () => void;
 }) {
   const [draft, setDraft] = useState("");
+  const [replyTo, setReplyTo] = useState<Message | null>(null);
   const bottom = useRef<HTMLDivElement>(null);
   const stopTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
 
   useEffect(() => {
     bottom.current?.scrollIntoView();
   }, [messages.length]);
+
+  // Name shown on a quoted message
+  function senderName(id: number) {
+    if (id === userId) return "You";
+    return conversation.members.find((m) => m.id === id)?.display_name ?? "Unknown";
+  }
 
   function handleChange(value: string) {
     setDraft(value);
@@ -44,8 +59,9 @@ export function ChatPane({
   function submit(e: React.FormEvent) {
     e.preventDefault();
     const body = draft.trim();
-    if (body && onSend(body)) {
+    if (body && onSend(body, replyTo?.id)) {
       setDraft("");
+      setReplyTo(null);
       clearTimeout(stopTimer.current);
       onTyping(false);
     }
@@ -74,26 +90,45 @@ export function ChatPane({
           return (
             <div
               key={m.id}
-              className={`max-w-[75%] rounded-2xl px-3 py-2 ${
-                mine ? "self-end bg-sg-blue text-white" : "self-start bg-sg-bubble-in"
+              className={`group flex max-w-full items-center gap-2 ${
+                mine ? "flex-row-reverse self-end" : "self-start"
               }`}
             >
-              {!mine && conversation.type === "group" && (
-                <p className="text-xs font-semibold text-sg-link">{m.sender_name}</p>
-              )}
-              <p className="whitespace-pre-wrap break-words">{m.body}</p>
-              <p className="flex items-center justify-end gap-1 text-[11px] opacity-80">
-                {new Date(m.created_at).toLocaleTimeString([], {
-                  hour: "2-digit",
-                  minute: "2-digit",
-                })}
-                {mine && m.status === "sending" && <Clock className="h-3 w-3" />}
-                {mine && m.status === "sent" && <Check className="h-3.5 w-3.5" />}
-                {mine && m.status === "delivered" && <CheckCheck className="h-3.5 w-3.5" />}
-                {mine && m.status === "read" && (
-                  <CheckCheck className="h-3.5 w-3.5 text-cyan-200" />
+              <div
+                className={`max-w-[75%] rounded-2xl px-3 py-2 ${
+                  mine ? "bg-sg-blue text-white" : "bg-sg-bubble-in"
+                }`}
+              >
+                {!mine && conversation.type === "group" && (
+                  <p className="text-xs font-semibold text-sg-link">{m.sender_name}</p>
                 )}
-              </p>
+                {m.reply_to && (
+                  <div className="mb-1 rounded-lg border-l-4 border-white/60 bg-black/20 px-2 py-1 text-sm">
+                    <p className="font-semibold">{senderName(m.reply_to.sender_id)}</p>
+                    <p className="line-clamp-2 opacity-80">{m.reply_to.body}</p>
+                  </div>
+                )}
+                <p className="whitespace-pre-wrap break-words">{m.body}</p>
+                <p className="flex items-center justify-end gap-1 text-[11px] opacity-80">
+                  {new Date(m.created_at).toLocaleTimeString([], {
+                    hour: "2-digit",
+                    minute: "2-digit",
+                  })}
+                  {mine && m.status === "sending" && <Clock className="h-3 w-3" />}
+                  {mine && m.status === "sent" && <Check className="h-3.5 w-3.5" />}
+                  {mine && m.status === "delivered" && <CheckCheck className="h-3.5 w-3.5" />}
+                  {mine && m.status === "read" && (
+                    <CheckCheck className="h-3.5 w-3.5 text-cyan-200" />
+                  )}
+                </p>
+              </div>
+              <button
+                onClick={() => setReplyTo(m)}
+                aria-label="Reply"
+                className="text-sg-muted md:opacity-0 md:group-hover:opacity-100"
+              >
+                <CornerUpLeft className="h-4 w-4" />
+              </button>
             </div>
           );
         })}
@@ -102,6 +137,18 @@ export function ChatPane({
 
       {typingName && (
         <p className="px-4 text-sm italic text-sg-muted">{typingName} is typing...</p>
+      )}
+
+      {replyTo && (
+        <div className="mx-3 flex items-center gap-3 rounded-lg border-l-4 border-sg-blue bg-sg-input px-3 py-2">
+          <div className="min-w-0 flex-1 text-sm">
+            <p className="font-semibold">Reply to {senderName(replyTo.sender_id)}</p>
+            <p className="truncate text-sg-muted">{replyTo.body}</p>
+          </div>
+          <button onClick={() => setReplyTo(null)} aria-label="Cancel reply">
+            <X className="h-4 w-4" />
+          </button>
+        </div>
       )}
 
       <form onSubmit={submit} className="flex items-center gap-2 p-3">
