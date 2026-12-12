@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import { Avatar } from "@/components/Avatar";
 import { ChatPane } from "@/components/ChatPane";
 import { ConversationList } from "@/components/ConversationList";
+import { NewChat } from "@/components/NewChat";
 import { useAuth } from "@/context/AuthContext";
 import { api } from "@/lib/api";
 import type { Conversation, Message } from "@/lib/types";
@@ -110,6 +111,13 @@ export default function ChatsPage() {
         <header className="flex items-center gap-3 p-4">
           <Avatar name={user.display_name} color={user.avatar_color} size={36} />
           <h1 className="flex-1 text-xl font-semibold">Signal</h1>
+          <NewChat
+            onOpen={(id) => {
+              setQuery("");
+              openChat(id);
+              setVersion((v) => v + 1);
+            }}
+          />
           <button onClick={logout} aria-label="Log out">
             <LogOut className="h-5 w-5 text-sg-muted" />
           </button>

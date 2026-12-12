@@ -19,3 +19,6 @@ body {
   background: var(--color-sg-bg);
   color: var(--color-sg-text);
 }
+:root {
+  color-scheme: dark;
+}
