@@ -26,6 +26,7 @@ export default function ChatsPage() {
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [version, setVersion] = useState(0); // bump to reload the chat list
   const [error, setError] = useState("");
+  const [typing, setTyping] = useState<Record<number, string>>({});
 
   const { send, connected } = useSocket(!!user, handleEvent);
 
@@ -43,6 +44,11 @@ export default function ChatsPage() {
       setMessages((prev) =>
         prev.map((m) => (m.id === e.message_id ? { ...m, status: e.status } : m))
       );
+    } else if (e.type === "typing") {
+      setTyping((prev) => ({
+        ...prev,
+        [e.conversation_id]: e.is_typing ? e.name : "",
+      }));
     } else if (e.type === "error") {
       setError(e.detail);
     }
@@ -126,7 +132,9 @@ export default function ChatsPage() {
         </div>
       </aside>
 
-      <section className={`flex-1 flex-col ${selected ? "flex" : "hidden md:flex"}`}>
+      <section
+        className={`min-h-0 flex-1 flex-col ${selected ? "flex" : "hidden md:flex"}`}
+      >
         {selected ? (
           <ChatPane
             key={selected.id}
@@ -137,6 +145,10 @@ export default function ChatsPage() {
               send({ type: "message", conversation_id: selected.id, body })
             }
             onBack={() => setSelectedId(null)}
+            typingName={typing[selected.id]}
+            onTyping={(isTyping) =>
+              send({ type: "typing", conversation_id: selected.id, is_typing: isTyping })
+            }
           />
         ) : (
           <p className="m-auto text-sg-muted">Select a chat to start messaging</p>

@@ -11,24 +11,41 @@ export function ChatPane({
   userId,
   onSend,
   onBack,
+  typingName,
+  onTyping,
 }: {
   conversation: Conversation;
   messages: Message[];
   userId: number;
   onSend: (body: string) => boolean;
   onBack: () => void;
+  typingName?: string;
+  onTyping: (isTyping: boolean) => void;
 }) {
   const [draft, setDraft] = useState("");
   const bottom = useRef<HTMLDivElement>(null);
+  const stopTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
 
   useEffect(() => {
     bottom.current?.scrollIntoView();
   }, [messages.length]);
 
+  function handleChange(value: string) {
+    setDraft(value);
+    onTyping(true);
+    // No key press for 1.5 seconds means the person stopped typing
+    clearTimeout(stopTimer.current);
+    stopTimer.current = setTimeout(() => onTyping(false), 1500);
+  }
+
   function submit(e: React.FormEvent) {
     e.preventDefault();
     const body = draft.trim();
-    if (body && onSend(body)) setDraft(""); // keep the text if offline
+    if (body && onSend(body)) {
+      setDraft("");
+      clearTimeout(stopTimer.current);
+      onTyping(false);
+    }
   }
 
   return (
@@ -45,7 +62,7 @@ export function ChatPane({
         <h2 className="font-semibold">{conversation.title}</h2>
       </header>
 
-      <div className="flex flex-1 flex-col gap-1 overflow-y-auto p-4">
+      <div className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto p-4">
         {messages.map((m) => {
           const mine = m.sender_id === userId;
           return (
@@ -77,11 +94,15 @@ export function ChatPane({
         <div ref={bottom} />
       </div>
 
+      {typingName && (
+        <p className="px-4 text-sm italic text-sg-muted">{typingName} is typing...</p>
+      )}
+
       <form onSubmit={submit} className="flex items-center gap-2 p-3">
         <input
           autoFocus
           value={draft}
-          onChange={(e) => setDraft(e.target.value)}
+          onChange={(e) => handleChange(e.target.value)}
           placeholder="Signal message"
           className="flex-1 rounded-full bg-sg-input px-4 py-2 outline-none"
         />
