@@ -1,9 +1,11 @@
 "use client";
 
 import { LogOut, Search } from "lucide-react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Avatar } from "@/components/Avatar";
+import { BottomNav } from "@/components/BottomNav";
 import { ChatPane } from "@/components/ChatPane";
 import { ConversationList } from "@/components/ConversationList";
 import { NewChat } from "@/components/NewChat";
@@ -109,7 +111,9 @@ export default function ChatsPage() {
         }`}
       >
         <header className="flex items-center gap-3 p-4">
-          <Avatar name={user.display_name} color={user.avatar_color} size={36} />
+          <Link href="/settings" aria-label="Settings">
+            <Avatar name={user.display_name} color={user.avatar_color} size={36} />
+          </Link>
           <h1 className="flex-1 text-xl font-semibold">Signal</h1>
           <NewChat
             onOpen={(id) => {
@@ -138,6 +142,8 @@ export default function ChatsPage() {
         <div className="flex-1 overflow-y-auto">
           <ConversationList items={items} selectedId={selectedId} onSelect={openChat} />
         </div>
+
+        <BottomNav />
       </aside>
 
       <section
