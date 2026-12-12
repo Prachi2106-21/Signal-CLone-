@@ -20,7 +20,7 @@ export default function OtpPage() {
     setBusy(true);
     setError("");
     try {
-      await login(username, otp);
+    await login(username, otp, username);
       router.replace("/profile");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Verification failed");

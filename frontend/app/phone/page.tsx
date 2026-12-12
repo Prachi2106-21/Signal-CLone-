@@ -32,6 +32,9 @@ export default function PhonePage() {
           ? "Enter a username to sign in or register."
           : "You will receive a verification code. Carrier rates may apply."}
       </p>
+    <p className="mt-3 text-sm text-sg-link">
+        Demo: tap &quot;Register without number&quot; and use username demo.
+      </p>
 
       <form onSubmit={onNext} className="flex flex-1 flex-col">
         <div className="mt-10 flex gap-4">
