@@ -3,6 +3,7 @@
 import { ArrowLeft, Check, CheckCheck, Clock, Send } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Avatar } from "@/components/Avatar";
+import { GroupInfo } from "@/components/GroupInfo";
 import type { Conversation, Message } from "@/lib/types";
 
 export function ChatPane({
@@ -13,6 +14,7 @@ export function ChatPane({
   onBack,
   typingName,
   onTyping,
+  onChanged,
 }: {
   conversation: Conversation;
   messages: Message[];
@@ -21,6 +23,7 @@ export function ChatPane({
   onBack: () => void;
   typingName?: string;
   onTyping: (isTyping: boolean) => void;
+  onChanged: () => void;
 }) {
   const [draft, setDraft] = useState("");
   const bottom = useRef<HTMLDivElement>(null);
@@ -59,7 +62,10 @@ export function ChatPane({
           color={conversation.other_user?.avatar_color ?? "#44485f"}
           size={36}
         />
-        <h2 className="font-semibold">{conversation.title}</h2>
+        <h2 className="flex-1 font-semibold">{conversation.title}</h2>
+        {conversation.type === "group" && (
+          <GroupInfo conversation={conversation} userId={userId} onChanged={onChanged} />
+        )}
       </header>
 
       <div className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto p-4">

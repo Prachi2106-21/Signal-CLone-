@@ -153,6 +153,7 @@ export default function ChatsPage() {
               send({ type: "message", conversation_id: selected.id, body })
             }
             onBack={() => setSelectedId(null)}
+            onChanged={() => setVersion((v) => v + 1)}
             typingName={typing[selected.id]}
             onTyping={(isTyping) =>
               send({ type: "typing", conversation_id: selected.id, is_typing: isTyping })
