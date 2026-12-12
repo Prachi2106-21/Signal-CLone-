@@ -72,6 +72,8 @@ class Message(Base):
     reply_to = relationship("Message", remote_side=[id])
     receipts = relationship("Receipt", back_populates="message",
                             cascade="all, delete-orphan")
+    reactions = relationship("Reaction", back_populates="message",
+                             cascade="all, delete-orphan")
 
 
 class Receipt(Base):
@@ -84,3 +86,15 @@ class Receipt(Base):
     delivered_at = Column(DateTime)
     read_at = Column(DateTime)
     message = relationship("Message", back_populates="receipts")
+
+
+class Reaction(Base):
+    """At most one emoji per user per message (like Signal)."""
+    __tablename__ = "reactions"
+    __table_args__ = (UniqueConstraint("message_id", "user_id"),)
+    id = Column(Integer, primary_key=True)
+    message_id = Column(Integer, ForeignKey("messages.id"), nullable=False, index=True)
+    user_id = Column(Integer, ForeignKey("users.id"), nullable=False)
+    emoji = Column(String(8), nullable=False)
+    created_at = Column(DateTime, default=utcnow)
+    message = relationship("Message", back_populates="reactions")

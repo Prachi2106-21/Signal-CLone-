@@ -4,11 +4,11 @@ from sqlalchemy.orm import Session
 from ..auth import current_user
 from ..database import get_db
 from ..models import Message, User
-from ..schemas import MessageIn
+from ..schemas import MessageIn, ReactionIn
 from ..serializers import message_out
-from ..services import create_message, mark_read, require_member
+from ..services import create_message, mark_read, require_member, toggle_reaction
 from ..ws import manager
-from .ws_events import notify_new_message, notify_status
+from .ws_events import notify_new_message, notify_reaction, notify_status
 
 router = APIRouter(prefix="/conversations/{conv_id}", tags=["messages"])
 
@@ -39,3 +39,11 @@ async def read(conv_id: int, user: User = Depends(current_user),
     affected = mark_read(db, user, conv_id)
     await notify_status(affected)
     return {"updated": len(affected)}
+
+
+@router.post("/messages/{message_id}/reaction")
+async def react(conv_id: int, message_id: int, data: ReactionIn,
+                user: User = Depends(current_user), db: Session = Depends(get_db)):
+    msg = toggle_reaction(db, user, conv_id, message_id, data.emoji)
+    await notify_reaction(db, msg)
+    return message_out(msg)

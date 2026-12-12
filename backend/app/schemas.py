@@ -35,3 +35,7 @@ class MemberIn(BaseModel):
 class MessageIn(BaseModel):
     body: str = Field(min_length=1, max_length=4000)
     reply_to_id: Optional[int] = None
+
+
+class ReactionIn(BaseModel):
+    emoji: str = Field(max_length=8)

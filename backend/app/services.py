@@ -4,7 +4,7 @@ from datetime import datetime
 from fastapi import HTTPException
 from sqlalchemy.orm import Session
 
-from .models import Conversation, Member, Message, Receipt, User
+from .models import Conversation, Member, Message, Reaction, Receipt, User
 
 
 def require_member(db: Session, conv_id: int, user_id: int) -> Member:
@@ -82,3 +82,27 @@ def mark_read(db: Session, user: User, conv_id: int):
         r.delivered_at = r.delivered_at or now
     db.commit()
     return [r.message for r in receipts]
+
+
+ALLOWED_EMOJI = {"👍", "❤️", "😂", "😮", "😢", "🙏"}
+
+
+def toggle_reaction(db: Session, user: User, conv_id: int, message_id: int,
+                    emoji: str) -> Message:
+    """Same emoji again removes it; a different emoji replaces the old one."""
+    require_member(db, conv_id, user.id)
+    if emoji not in ALLOWED_EMOJI:
+        raise HTTPException(400, "Unsupported reaction")
+    msg = db.get(Message, message_id)
+    if not msg or msg.conversation_id != conv_id:
+        raise HTTPException(404, "Message not found")
+    existing = next((r for r in msg.reactions if r.user_id == user.id), None)
+    if existing and existing.emoji == emoji:
+        db.delete(existing)
+    elif existing:
+        existing.emoji = emoji
+    else:
+        db.add(Reaction(message_id=message_id, user_id=user.id, emoji=emoji))
+    db.commit()
+    db.refresh(msg)
+    return msg

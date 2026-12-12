@@ -1,5 +1,6 @@
 """Server -> client push helpers used by both REST routes and the socket."""
-from ..serializers import message_out, message_status
+from ..models import Member
+from ..serializers import message_out, message_status, reactions_out
 from ..services import mark_delivered
 from ..ws import manager
 
@@ -29,3 +30,11 @@ async def notify_status(messages):
         await manager.send(m.sender_id, {
             "type": "message_status", "conversation_id": m.conversation_id,
             "message_id": m.id, "status": message_status(m)})
+
+
+async def notify_reaction(db, msg):
+    """Tell every member of the conversation about the new reaction list."""
+    members = [m.user_id for m in db.query(Member).filter_by(conversation_id=msg.conversation_id)]
+    await manager.send_many(members, {
+        "type": "reaction", "conversation_id": msg.conversation_id,
+        "message_id": msg.id, "reactions": reactions_out(msg)})

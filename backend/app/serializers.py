@@ -24,6 +24,10 @@ def message_status(m: Message) -> str:
     return "sent"
 
 
+def reactions_out(m: Message):
+    return [{"user_id": r.user_id, "emoji": r.emoji} for r in m.reactions]
+
+
 def message_out(m: Message):
     reply = None
     if m.reply_to:
@@ -32,7 +36,8 @@ def message_out(m: Message):
     return {"id": m.id, "conversation_id": m.conversation_id,
             "sender_id": m.sender_id, "sender_name": m.sender.display_name,
             "body": m.body, "reply_to": reply,
-            "created_at": iso(m.created_at), "status": message_status(m)}
+            "created_at": iso(m.created_at), "status": message_status(m),
+            "reactions": reactions_out(m)}
 
 
 def conversation_out(db: Session, conv: Conversation, viewer: User, is_online):
