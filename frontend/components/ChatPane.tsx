@@ -10,13 +10,27 @@ import {
   SmilePlus,
   X,
 } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import { Avatar } from "@/components/Avatar";
 import { GroupInfo } from "@/components/GroupInfo";
 import { presenceText } from "@/lib/presence";
 import type { Conversation, Message } from "@/lib/types";
 
 const EMOJIS = ["👍", "❤️", "😂", "😮", "😢", "🙏"];
+
+// "Today", "Yesterday" or a date, shown between days
+function dayLabel(iso: string) {
+  const day = new Date(iso).toDateString();
+  const yesterday = new Date();
+  yesterday.setDate(yesterday.getDate() - 1);
+  if (day === new Date().toDateString()) return "Today";
+  if (day === yesterday.toDateString()) return "Yesterday";
+  return new Date(iso).toLocaleDateString([], {
+    weekday: "short",
+    day: "numeric",
+    month: "short",
+  });
+}
 
 export function ChatPane({
   conversation,
@@ -112,13 +126,23 @@ export function ChatPane({
       </header>
 
       <div className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto p-4">
-        {messages.map((m) => {
+        <p className="mx-auto mb-3 rounded-lg bg-sg-surface px-3 py-2 text-center text-xs text-sg-muted">
+          🔒 Messages are end-to-end encrypted (simulated in this demo)
+        </p>
+        {messages.map((m, i) => {
+          const newDay =
+            i === 0 || dayLabel(messages[i - 1].created_at) !== dayLabel(m.created_at);
           const mine = m.sender_id === userId;
           const counts = reactionCounts(m);
           const myEmoji = m.reactions?.find((r) => r.user_id === userId)?.emoji;
           return (
+            <Fragment key={m.id}>
+              {newDay && (
+                <p className="my-2 text-center text-xs font-semibold text-sg-muted">
+                  {dayLabel(m.created_at)}
+                </p>
+              )}
             <div
-              key={m.id}
               className={`group flex max-w-full items-center gap-2 ${
                 mine ? "flex-row-reverse self-end" : "self-start"
               }`}
@@ -167,20 +191,24 @@ export function ChatPane({
                 )}
               </div>
 
-              <button
-                onClick={() => setReplyTo(m)}
-                aria-label="Reply"
-                className="text-sg-muted md:opacity-0 md:group-hover:opacity-100"
-              >
-                <CornerUpLeft className="h-4 w-4" />
-              </button>
-              <button
-                onClick={() => setPickerFor(pickerFor === m.id ? null : m.id)}
-                aria-label="React"
-                className="text-sg-muted md:opacity-0 md:group-hover:opacity-100"
-              >
-                <SmilePlus className="h-4 w-4" />
-              </button>
+              {m.id > 0 && (
+                <>
+                <button
+                  onClick={() => setReplyTo(m)}
+                  aria-label="Reply"
+                  className="text-sg-muted md:opacity-0 md:group-hover:opacity-100"
+                >
+                  <CornerUpLeft className="h-4 w-4" />
+                </button>
+                <button
+                  onClick={() => setPickerFor(pickerFor === m.id ? null : m.id)}
+                  aria-label="React"
+                  className="text-sg-muted md:opacity-0 md:group-hover:opacity-100"
+                >
+                  <SmilePlus className="h-4 w-4" />
+                </button>
+                </>
+              )}
               {pickerFor === m.id && (
                 <div className="flex gap-1 rounded-full bg-sg-surface px-2 py-1">
                   {EMOJIS.map((emoji) => (
@@ -198,6 +226,7 @@ export function ChatPane({
                 </div>
               )}
             </div>
+            </Fragment>
           );
         })}
         <div ref={bottom} />
@@ -224,6 +253,7 @@ export function ChatPane({
           autoFocus
           value={draft}
           onChange={(e) => handleChange(e.target.value)}
+          onKeyDown={(e) => e.key === "Escape" && onBack()}
           placeholder="Signal message"
           className="flex-1 rounded-full bg-sg-input px-4 py-2 outline-none"
         />

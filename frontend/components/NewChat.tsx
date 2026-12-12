@@ -14,6 +14,11 @@ export function NewChat({ onOpen }: { onOpen: (conversationId: number) => void }
   const [groupName, setGroupName] = useState("");
   const [picked, setPicked] = useState<number[]>([]);
   const [error, setError] = useState("");
+  const [search, setSearch] = useState("");
+
+  const shown = contacts.filter((c) =>
+    `${c.display_name} ${c.username}`.toLowerCase().includes(search.toLowerCase())
+  );
 
   // Run an API call and show its error message if it fails
   async function run(action: () => Promise<void>) {
@@ -30,6 +35,7 @@ export function NewChat({ onOpen }: { onOpen: (conversationId: number) => void }
     setIsGroup(false);
     setPicked([]);
     setGroupName("");
+    setSearch("");
     run(async () => setContacts(await api.contacts()));
   }
 
@@ -106,8 +112,15 @@ export function NewChat({ onOpen }: { onOpen: (conversationId: number) => void }
 
             {error && <p className="text-sm text-sg-badge">{error}</p>}
 
+            <input
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Search contacts"
+              className="rounded-lg bg-sg-input px-3 py-2 outline-none"
+            />
+
             <ul className="min-h-0 overflow-y-auto">
-              {contacts.map((c) => (
+              {shown.map((c) => (
                 <li key={c.id}>
                   <button
                     onClick={() => pick(c.id)}

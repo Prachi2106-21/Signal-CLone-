@@ -3,7 +3,7 @@
 A functional clone of the Signal messenger: mocked onboarding, contacts, one-to-one and group chats, and real-time messaging.
 
 **Live demo:** https://signal-c-lone.vercel.app
-**Backend API:** https://signal-clone-wfbe.onrender.com(docs at `/docs`)
+**Backend API:** https://signal-clone-wfbe.onrender.com (docs at `/docs`)
 
 **Demo login:** on the phone screen tap **Register without number**, use the username `demo` and the OTP `123456`.
 
@@ -61,6 +61,10 @@ Open http://localhost:3000. API docs are at http://localhost:8000/docs.
 - Real-time one-to-one and group messaging with persisted history
 - Sent, delivered and read ticks; typing indicator
 - Online status and last seen in the chat header
+- "Sending" clock until the server confirms a message
+- In-app popup for messages from other chats
+- Date separators, contact search, `Esc` to close a chat
+- Simulated end-to-end encryption notice
 - Reply to a message (quoted reply)
 - Emoji reactions, one per user per message, updated live for everyone in the chat
 - Create groups, view members, admin add and remove (members can leave)
@@ -69,10 +73,8 @@ Open http://localhost:3000. API docs are at http://localhost:8000/docs.
 
 ### Not yet implemented
 
-- Visible "sending" state (the icon exists, but messages appear after the server confirms)
-- Contact search and in-app toasts or notifications
 - Disappearing messages (the `expires_at` column is reserved for it)
-- Attachments, light theme and keyboard shortcuts
+- Attachments, light theme and further keyboard shortcuts
 - Real SMS verification and end-to-end encryption (mocked, as allowed by the assignment)
 
 ## Architecture

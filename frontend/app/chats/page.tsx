@@ -17,7 +17,9 @@ import { useSocket, type ServerEvent } from "@/lib/useSocket";
 // Combine two message lists without duplicates, oldest first
 function merge(a: Message[], b: Message[]) {
   const byId = new Map([...a, ...b].map((m) => [m.id, m]));
-  return [...byId.values()].sort((x, y) => x.id - y.id);
+  // Unsent messages have a negative temporary id and stay at the bottom
+  const order = (m: Message) => (m.id < 0 ? Number.MAX_SAFE_INTEGER : m.id);
+  return [...byId.values()].sort((x, y) => order(x) - order(y));
 }
 
 export default function ChatsPage() {
@@ -34,6 +36,15 @@ export default function ChatsPage() {
     Record<number, { online: boolean; last_seen: string | null }>
   >({});
 
+  const [toast, setToast] = useState("");
+
+  // Hide the new-message popup after 3 seconds
+  useEffect(() => {
+    if (!toast) return;
+    const timer = setTimeout(() => setToast(""), 3000);
+    return () => clearTimeout(timer);
+  }, [toast]);
+
   const { send, connected } = useSocket(!!user, handleEvent);
 
   function handleEvent(e: ServerEvent) {
@@ -44,8 +55,17 @@ export default function ChatsPage() {
         if (m.sender_id !== user?.id) {
           send({ type: "read", conversation_id: selectedId });
         }
+      } else if (m.sender_id !== user?.id) {
+        setToast(`${m.sender_name}: ${m.body}`);
       }
       setVersion((v) => v + 1);
+    } else if (e.type === "message_ack") {
+      // The server saved it: swap the temporary id for the real one
+      setMessages((prev) =>
+        prev.map((m) =>
+          String(m.id) === e.temp_id ? { ...m, id: e.message_id, status: "sent" } : m
+        )
+      );
     } else if (e.type === "message_status") {
       setMessages((prev) =>
         prev.map((m) => (m.id === e.message_id ? { ...m, status: e.status } : m))
@@ -117,6 +137,35 @@ export default function ChatsPage() {
     setItems((prev) => prev.map((c) => (c.id === id ? { ...c, unread_count: 0 } : c)));
   }
 
+  // Show the message at once with a clock, then send it
+  function sendMessage(conversationId: number, body: string, replyToId?: number) {
+    const tempId = -Date.now();
+    const sent = send({
+      type: "message",
+      conversation_id: conversationId,
+      body,
+      reply_to_id: replyToId,
+      temp_id: String(tempId),
+    });
+    if (!sent) return false;
+    const original = messages.find((m) => m.id === replyToId);
+    const pending: Message = {
+      id: tempId,
+      conversation_id: conversationId,
+      sender_id: user!.id,
+      sender_name: user!.display_name,
+      body,
+      reply_to: original
+        ? { id: original.id, body: original.body, sender_id: original.sender_id }
+        : null,
+      created_at: new Date().toISOString(),
+      status: "sending",
+      reactions: [],
+    };
+    setMessages((prev) => [...prev, pending]);
+    return true;
+  }
+
   return (
     <main className="flex h-dvh">
       <aside
@@ -169,14 +218,7 @@ export default function ChatsPage() {
             conversation={selected}
             messages={messages}
             userId={user.id}
-            onSend={(body, replyToId) =>
-              send({
-                type: "message",
-                conversation_id: selected.id,
-                body,
-                reply_to_id: replyToId,
-              })
-            }
+            onSend={(body, replyToId) => sendMessage(selected.id, body, replyToId)}
             onBack={() => setSelectedId(null)}
             onChanged={() => setVersion((v) => v + 1)}
             onReact={(messageId, emoji) =>
@@ -201,6 +243,14 @@ export default function ChatsPage() {
           <p className="m-auto text-sg-muted">Select a chat to start messaging</p>
         )}
       </section>
+      {toast && (
+        <p
+          role="status"
+          className="fixed right-4 top-4 z-30 max-w-xs truncate rounded-xl bg-sg-surface px-4 py-3 text-sm shadow-lg"
+        >
+          {toast}
+        </p>
+      )}
     </main>
   );
 }
