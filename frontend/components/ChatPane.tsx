@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeft, Send } from "lucide-react";
+import { ArrowLeft, Check, CheckCheck, Clock, Send } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Avatar } from "@/components/Avatar";
 import type { Conversation, Message } from "@/lib/types";
@@ -59,11 +59,17 @@ export function ChatPane({
                 <p className="text-xs font-semibold text-sg-link">{m.sender_name}</p>
               )}
               <p className="whitespace-pre-wrap break-words">{m.body}</p>
-              <p className="text-right text-[11px] opacity-70">
+              <p className="flex items-center justify-end gap-1 text-[11px] opacity-80">
                 {new Date(m.created_at).toLocaleTimeString([], {
                   hour: "2-digit",
                   minute: "2-digit",
                 })}
+                {mine && m.status === "sending" && <Clock className="h-3 w-3" />}
+                {mine && m.status === "sent" && <Check className="h-3.5 w-3.5" />}
+                {mine && m.status === "delivered" && <CheckCheck className="h-3.5 w-3.5" />}
+                {mine && m.status === "read" && (
+                  <CheckCheck className="h-3.5 w-3.5 text-cyan-200" />
+                )}
               </p>
             </div>
           );
