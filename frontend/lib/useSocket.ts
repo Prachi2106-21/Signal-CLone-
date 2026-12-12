@@ -9,6 +9,7 @@ export type ServerEvent =
   | { type: "message_status"; conversation_id: number; message_id: number; status: MessageStatus }
   | { type: "typing"; conversation_id: number; user_id: number; name: string; is_typing: boolean }
   | { type: "presence"; user_id: number; online: boolean; last_seen: string | null }
+  | { type: "reaction"; conversation_id: number; message_id: number; reactions: { user_id: number; emoji: string }[] }
   | { type: "message_ack"; temp_id?: string; message_id: number }
   | { type: "error"; detail: string };
 

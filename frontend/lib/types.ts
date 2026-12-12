@@ -19,6 +19,7 @@ export interface Message {
   reply_to: { id: number; body: string; sender_id: number } | null;
   created_at: string;
   status: MessageStatus;
+  reactions: { user_id: number; emoji: string }[];
 }
 
 export interface Member extends User {

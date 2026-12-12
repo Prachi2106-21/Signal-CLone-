@@ -7,12 +7,16 @@ import {
   Clock,
   CornerUpLeft,
   Send,
+  SmilePlus,
   X,
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Avatar } from "@/components/Avatar";
 import { GroupInfo } from "@/components/GroupInfo";
+import { presenceText } from "@/lib/presence";
 import type { Conversation, Message } from "@/lib/types";
+
+const EMOJIS = ["👍", "❤️", "😂", "😮", "😢", "🙏"];
 
 export function ChatPane({
   conversation,
@@ -23,6 +27,8 @@ export function ChatPane({
   typingName,
   onTyping,
   onChanged,
+  onReact,
+  presence,
 }: {
   conversation: Conversation;
   messages: Message[];
@@ -32,9 +38,12 @@ export function ChatPane({
   typingName?: string;
   onTyping: (isTyping: boolean) => void;
   onChanged: () => void;
+  onReact: (messageId: number, emoji: string) => void;
+  presence?: { online: boolean; last_seen: string | null };
 }) {
   const [draft, setDraft] = useState("");
   const [replyTo, setReplyTo] = useState<Message | null>(null);
+  const [pickerFor, setPickerFor] = useState<number | null>(null);
   const bottom = useRef<HTMLDivElement>(null);
   const stopTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
 
@@ -67,6 +76,15 @@ export function ChatPane({
     }
   }
 
+  // [["👍", 2], ["❤️", 1]]: how many people used each emoji on a message
+  function reactionCounts(m: Message) {
+    const counts = new Map<string, number>();
+    for (const r of m.reactions ?? []) {
+      counts.set(r.emoji, (counts.get(r.emoji) ?? 0) + 1);
+    }
+    return [...counts.entries()];
+  }
+
   return (
     <>
       <header className="flex items-center gap-3 border-b border-white/10 p-3">
@@ -78,7 +96,16 @@ export function ChatPane({
           color={conversation.other_user?.avatar_color ?? "#44485f"}
           size={36}
         />
-        <h2 className="flex-1 font-semibold">{conversation.title}</h2>
+        <div className="min-w-0 flex-1">
+          <h2 className="truncate font-semibold">{conversation.title}</h2>
+          <p className="truncate text-xs text-sg-muted">
+            {conversation.type === "group"
+              ? `${conversation.members.length} members`
+              : presence
+                ? presenceText(presence.online, presence.last_seen)
+                : ""}
+          </p>
+        </div>
         {conversation.type === "group" && (
           <GroupInfo conversation={conversation} userId={userId} onChanged={onChanged} />
         )}
@@ -87,6 +114,8 @@ export function ChatPane({
       <div className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto p-4">
         {messages.map((m) => {
           const mine = m.sender_id === userId;
+          const counts = reactionCounts(m);
+          const myEmoji = m.reactions?.find((r) => r.user_id === userId)?.emoji;
           return (
             <div
               key={m.id}
@@ -121,7 +150,23 @@ export function ChatPane({
                     <CheckCheck className="h-3.5 w-3.5 text-cyan-200" />
                   )}
                 </p>
+                {counts.length > 0 && (
+                  <div className="mt-1 flex flex-wrap gap-1">
+                    {counts.map(([emoji, n]) => (
+                      <button
+                        key={emoji}
+                        onClick={() => onReact(m.id, emoji)}
+                        className={`rounded-full px-2 text-sm ${
+                          myEmoji === emoji ? "bg-white/30" : "bg-black/25"
+                        }`}
+                      >
+                        {emoji} {n > 1 ? n : ""}
+                      </button>
+                    ))}
+                  </div>
+                )}
               </div>
+
               <button
                 onClick={() => setReplyTo(m)}
                 aria-label="Reply"
@@ -129,6 +174,29 @@ export function ChatPane({
               >
                 <CornerUpLeft className="h-4 w-4" />
               </button>
+              <button
+                onClick={() => setPickerFor(pickerFor === m.id ? null : m.id)}
+                aria-label="React"
+                className="text-sg-muted md:opacity-0 md:group-hover:opacity-100"
+              >
+                <SmilePlus className="h-4 w-4" />
+              </button>
+              {pickerFor === m.id && (
+                <div className="flex gap-1 rounded-full bg-sg-surface px-2 py-1">
+                  {EMOJIS.map((emoji) => (
+                    <button
+                      key={emoji}
+                      onClick={() => {
+                        onReact(m.id, emoji);
+                        setPickerFor(null);
+                      }}
+                      className="text-lg hover:scale-125"
+                    >
+                      {emoji}
+                    </button>
+                  ))}
+                </div>
+              )}
             </div>
           );
         })}

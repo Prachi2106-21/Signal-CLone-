@@ -1,3 +1,4 @@
+
 import type { Conversation, Message, User } from "./types";
 
 export const API_URL =
@@ -76,4 +77,8 @@ export const api = {
     post<Message>(`/conversations/${convId}/messages`, { body, reply_to_id }),
   markRead: (convId: number) =>
     post<{ updated: number }>(`/conversations/${convId}/read`),
+  react: (convId: number, messageId: number, emoji: string) =>
+    post<Message>(`/conversations/${convId}/messages/${messageId}/reaction`, {
+      emoji,
+    }),
 };

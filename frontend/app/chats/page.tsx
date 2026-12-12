@@ -30,6 +30,9 @@ export default function ChatsPage() {
   const [version, setVersion] = useState(0); // bump to reload the chat list
   const [error, setError] = useState("");
   const [typing, setTyping] = useState<Record<number, string>>({});
+  const [presence, setPresence] = useState<
+    Record<number, { online: boolean; last_seen: string | null }>
+  >({});
 
   const { send, connected } = useSocket(!!user, handleEvent);
 
@@ -51,6 +54,17 @@ export default function ChatsPage() {
       setTyping((prev) => ({
         ...prev,
         [e.conversation_id]: e.is_typing ? e.name : "",
+      }));
+    } else if (e.type === "reaction") {
+      setMessages((prev) =>
+        prev.map((m) =>
+          m.id === e.message_id ? { ...m, reactions: e.reactions } : m
+        )
+      );
+    } else if (e.type === "presence") {
+      setPresence((prev) => ({
+        ...prev,
+        [e.user_id]: { online: e.online, last_seen: e.last_seen },
       }));
     } else if (e.type === "error") {
       setError(e.detail);
@@ -155,7 +169,7 @@ export default function ChatsPage() {
             conversation={selected}
             messages={messages}
             userId={user.id}
-                        onSend={(body, replyToId) =>
+            onSend={(body, replyToId) =>
               send({
                 type: "message",
                 conversation_id: selected.id,
@@ -165,9 +179,22 @@ export default function ChatsPage() {
             }
             onBack={() => setSelectedId(null)}
             onChanged={() => setVersion((v) => v + 1)}
+            onReact={(messageId, emoji) =>
+              api
+                .react(selected.id, messageId, emoji)
+                .catch(() => setError("Could not react"))
+            }
             typingName={typing[selected.id]}
             onTyping={(isTyping) =>
               send({ type: "typing", conversation_id: selected.id, is_typing: isTyping })
+            }
+            presence={
+              selected.other_user
+                ? presence[selected.other_user.id] ?? {
+                    online: selected.other_user.online,
+                    last_seen: selected.other_user.last_seen,
+                  }
+                : undefined
             }
           />
         ) : (
