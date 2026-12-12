@@ -4,24 +4,54 @@ import { LogOut, Search } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Avatar } from "@/components/Avatar";
+import { ChatPane } from "@/components/ChatPane";
 import { ConversationList } from "@/components/ConversationList";
 import { useAuth } from "@/context/AuthContext";
 import { api } from "@/lib/api";
-import type { Conversation } from "@/lib/types";
+import type { Conversation, Message } from "@/lib/types";
+import { useSocket, type ServerEvent } from "@/lib/useSocket";
+
+// Combine two message lists without duplicates, oldest first
+function merge(a: Message[], b: Message[]) {
+  const byId = new Map([...a, ...b].map((m) => [m.id, m]));
+  return [...byId.values()].sort((x, y) => x.id - y.id);
+}
 
 export default function ChatsPage() {
   const router = useRouter();
   const { user, loading, logout } = useAuth();
   const [items, setItems] = useState<Conversation[]>([]);
+  const [messages, setMessages] = useState<Message[]>([]);
   const [query, setQuery] = useState("");
   const [selectedId, setSelectedId] = useState<number | null>(null);
+  const [version, setVersion] = useState(0); // bump to reload the chat list
   const [error, setError] = useState("");
+
+  const { send, connected } = useSocket(!!user, handleEvent);
+
+  function handleEvent(e: ServerEvent) {
+    if (e.type === "message_new") {
+      const m = e.message;
+      if (m.conversation_id === selectedId) {
+        setMessages((prev) => merge(prev, [m]));
+        if (m.sender_id !== user?.id) {
+          send({ type: "read", conversation_id: selectedId });
+        }
+      }
+      setVersion((v) => v + 1);
+    } else if (e.type === "message_status") {
+      setMessages((prev) =>
+        prev.map((m) => (m.id === e.message_id ? { ...m, status: e.status } : m))
+      );
+    } else if (e.type === "error") {
+      setError(e.detail);
+    }
+  }
 
   useEffect(() => {
     if (!loading && !user) router.replace("/welcome");
   }, [loading, user, router]);
 
-  // Reload the list when the search text changes (with a small delay)
   useEffect(() => {
     if (!user) return;
     const timer = setTimeout(() => {
@@ -34,15 +64,43 @@ export default function ChatsPage() {
         .catch(() => setError("Could not load chats"));
     }, 250);
     return () => clearTimeout(timer);
-  }, [user, query]);
+  }, [user, query, version, connected]);
+
+  // Load history when a chat is opened (and again after a reconnect)
+  useEffect(() => {
+    if (!selectedId) return;
+    let cancelled = false;
+    api
+      .messages(selectedId)
+      .then((data) => {
+        if (cancelled) return;
+        setMessages((prev) => merge(data, prev));
+        send({ type: "read", conversation_id: selectedId });
+      })
+      .catch(() => setError("Could not load messages"));
+    return () => {
+      cancelled = true;
+    };
+  }, [selectedId, connected, send]);
 
   if (!user) return null;
 
   const selected = items.find((c) => c.id === selectedId);
 
+  function openChat(id: number) {
+    if (id === selectedId) return;
+    setMessages([]);
+    setSelectedId(id);
+    setItems((prev) => prev.map((c) => (c.id === id ? { ...c, unread_count: 0 } : c)));
+  }
+
   return (
     <main className="flex h-dvh">
-      <aside className="flex w-full flex-col border-r border-white/10 md:w-[380px]">
+      <aside
+        className={`w-full flex-col border-r border-white/10 md:flex md:w-[380px] ${
+          selected ? "hidden" : "flex"
+        }`}
+      >
         <header className="flex items-center gap-3 p-4">
           <Avatar name={user.display_name} color={user.avatar_color} size={36} />
           <h1 className="flex-1 text-xl font-semibold">Signal</h1>
@@ -64,12 +122,25 @@ export default function ChatsPage() {
         {error && <p className="px-4 text-sm text-sg-badge">{error}</p>}
 
         <div className="flex-1 overflow-y-auto">
-          <ConversationList items={items} selectedId={selectedId} onSelect={setSelectedId} />
+          <ConversationList items={items} selectedId={selectedId} onSelect={openChat} />
         </div>
       </aside>
 
-      <section className="hidden flex-1 items-center justify-center text-sg-muted md:flex">
-        {selected ? `${selected.title}: chat pane coming next` : "Select a chat to start messaging"}
+      <section className={`flex-1 flex-col ${selected ? "flex" : "hidden md:flex"}`}>
+        {selected ? (
+          <ChatPane
+            key={selected.id}
+            conversation={selected}
+            messages={messages}
+            userId={user.id}
+            onSend={(body) =>
+              send({ type: "message", conversation_id: selected.id, body })
+            }
+            onBack={() => setSelectedId(null)}
+          />
+        ) : (
+          <p className="m-auto text-sg-muted">Select a chat to start messaging</p>
+        )}
       </section>
     </main>
   );

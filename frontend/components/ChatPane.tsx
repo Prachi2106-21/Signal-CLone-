@@ -1,0 +1,93 @@
+"use client";
+
+import { ArrowLeft, Send } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { Avatar } from "@/components/Avatar";
+import type { Conversation, Message } from "@/lib/types";
+
+export function ChatPane({
+  conversation,
+  messages,
+  userId,
+  onSend,
+  onBack,
+}: {
+  conversation: Conversation;
+  messages: Message[];
+  userId: number;
+  onSend: (body: string) => boolean;
+  onBack: () => void;
+}) {
+  const [draft, setDraft] = useState("");
+  const bottom = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    bottom.current?.scrollIntoView();
+  }, [messages.length]);
+
+  function submit(e: React.FormEvent) {
+    e.preventDefault();
+    const body = draft.trim();
+    if (body && onSend(body)) setDraft(""); // keep the text if offline
+  }
+
+  return (
+    <>
+      <header className="flex items-center gap-3 border-b border-white/10 p-3">
+        <button onClick={onBack} aria-label="Back" className="md:hidden">
+          <ArrowLeft className="h-5 w-5" />
+        </button>
+        <Avatar
+          name={conversation.title}
+          color={conversation.other_user?.avatar_color ?? "#44485f"}
+          size={36}
+        />
+        <h2 className="font-semibold">{conversation.title}</h2>
+      </header>
+
+      <div className="flex flex-1 flex-col gap-1 overflow-y-auto p-4">
+        {messages.map((m) => {
+          const mine = m.sender_id === userId;
+          return (
+            <div
+              key={m.id}
+              className={`max-w-[75%] rounded-2xl px-3 py-2 ${
+                mine ? "self-end bg-sg-blue text-white" : "self-start bg-sg-bubble-in"
+              }`}
+            >
+              {!mine && conversation.type === "group" && (
+                <p className="text-xs font-semibold text-sg-link">{m.sender_name}</p>
+              )}
+              <p className="whitespace-pre-wrap break-words">{m.body}</p>
+              <p className="text-right text-[11px] opacity-70">
+                {new Date(m.created_at).toLocaleTimeString([], {
+                  hour: "2-digit",
+                  minute: "2-digit",
+                })}
+              </p>
+            </div>
+          );
+        })}
+        <div ref={bottom} />
+      </div>
+
+      <form onSubmit={submit} className="flex items-center gap-2 p-3">
+        <input
+          autoFocus
+          value={draft}
+          onChange={(e) => setDraft(e.target.value)}
+          placeholder="Signal message"
+          className="flex-1 rounded-full bg-sg-input px-4 py-2 outline-none"
+        />
+        <button
+          type="submit"
+          aria-label="Send"
+          disabled={!draft.trim()}
+          className="rounded-full bg-sg-blue p-2 text-white disabled:opacity-40"
+        >
+          <Send className="h-5 w-5" />
+        </button>
+      </form>
+    </>
+  );
+}
